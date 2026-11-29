@@ -2,7 +2,7 @@
 
 React end-term project. Users browse a bestiary of 111 mythical creatures from 12 mythologies (Kazakh, Turkic, Japanese, Slavic, Greek, Celtic, Norse, Chinese and more), build enclosures in their own sanctuary, settle creatures after a compatibility check, and live sanctuary days: happy creatures bring visitors and income, unhappy ones may escape.
 
-- **Live app:** _add the Vercel URL after deployment_
+- **Live app:** https://mythkeeper.vercel.app
 - **Repository:** https://github.com/ErasylKbtu/mythkeeper
 - **Design notes** (data models, rules, formulas, routes): [docs/SPEC.md](docs/SPEC.md)
 
