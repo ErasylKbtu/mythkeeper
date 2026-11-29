@@ -24,6 +24,7 @@ const EnclosuresPage = lazy(() => import('../pages/EnclosuresPage.jsx'));
 const EnclosureDetailsPage = lazy(() => import('../pages/EnclosureDetailsPage.jsx'));
 const EnclosureFormPage = lazy(() => import('../pages/EnclosureFormPage.jsx'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage.jsx'));
+const FavoritesPage = lazy(() => import('../pages/FavoritesPage.jsx'));
 
 export const router = createBrowserRouter([
   {
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'about', element: <AboutPage /> },
+      { path: 'favorites', element: <FavoritesPage /> },
       {
         path: 'creatures',
         children: [

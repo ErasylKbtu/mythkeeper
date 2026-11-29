@@ -7,6 +7,7 @@ export default function RouteErrorPage() {
 
   return (
     <div className="container narrow center-page">
+      <title>Ошибка — MythKeeper</title>
       <h1>Что-то пошло не так</h1>
       <p className="muted">{message}</p>
       <div className="hero-actions">

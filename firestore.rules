@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// MythKeeper security rules.
+// Publish: Firebase console → Firestore → Rules → paste this file → Publish
+// (or `npx firebase-tools deploy --only firestore:rules`).
+//
+// Every user owns exactly one tree: users/{uid} and everything below it.
+// Nobody can read or change another user's sanctuary, whatever the React app does,
+// and every document is checked for sane values, so a hand-made request can't
+// store garbage either.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function data() {
+      return request.resource.data;
+    }
+
+    function isIntBetween(value, min, max) {
+      return value is int && value >= min && value <= max;
+    }
+
+    function isStringUpTo(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    // ---------- Sanctuary profile: name, coins, current day, stats ----------
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+
+      // A new sanctuary starts fair: 1000 coins on day 1.
+      allow create: if isOwner(uid)
+        && data().coins == 1000
+        && data().day == 1
+        && data().displayName is string
+        && data().displayName.size() >= 2
+        && data().displayName.size() <= 30;
+
+      // Coins never go negative and days only move forward one at a time.
+      allow update: if isOwner(uid)
+        && data().coins is int
+        && data().coins >= 0
+        && data().day is int
+        && data().day >= resource.data.day
+        && data().day <= resource.data.day + 1;
+
+      allow delete: if false;
+
+      // ---------- Enclosures (full CRUD) ----------
+      function isValidEnclosure() {
+        return data().keys().hasOnly(['name', 'biome', 'area', 'temperature', 'security', 'notes',
+                                      'residentCount', 'occupiedSpace', 'createdAt', 'updatedAt'])
+          && data().name is string && data().name.size() >= 3 && data().name.size() <= 40
+          && data().biome in ['steppe', 'mountains', 'forest', 'swamp', 'lake', 'sea', 'desert', 'tundra', 'caves', 'ruins']
+          && isIntBetween(data().area, 50, 5000)
+          && isIntBetween(data().temperature, -40, 60)
+          && isIntBetween(data().security, 1, 5)
+          && isStringUpTo(data().notes, 300)
+          && data().residentCount is int && data().residentCount >= 0
+          && data().occupiedSpace is int && data().occupiedSpace >= 0
+          && data().occupiedSpace <= data().area;
+      }
+
+      match /enclosures/{enclosureId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidEnclosure();
+      }
+
+      // ---------- Residents (settled creatures) ----------
+      match /residents/{residentId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && data().creatureId is int
+          && data().creature is map
+          && data().status in ['active', 'escaped', 'released']
+          && isIntBetween(data().happiness, 0, 100)
+          && isStringUpTo(data().nickname, 30)
+          && (data().status != 'active' || data().enclosureId is string);
+        allow delete: if false;
+      }
+
+      // ---------- Day journal: written once per day, never changed ----------
+      match /journal/{day} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && data().day is int && data().day >= 1;
+        allow update, delete: if false;
+      }
+
+      // ---------- Favorite creatures ----------
+      match /favorites/{creatureId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isStringUpTo(data().note, 200);
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import PageLoader from '../components/ui/PageLoader.jsx';
+import LiveDayButton from '../components/sanctuary/LiveDayButton.jsx';
+import { useSanctuary } from '../hooks/useSanctuary.js';
 
 const LINKS = [
   { to: '/dashboard', label: 'Дашборд' },
@@ -8,7 +10,11 @@ const LINKS = [
   { to: '/profile', label: 'Профиль' },
 ];
 
+const coinsFormat = new Intl.NumberFormat('ru');
+
 export default function SanctuaryLayout() {
+  const { profile, costs } = useSanctuary();
+
   return (
     <div className="container sanctuary-layout">
       <div className="sanctuary-bar">
@@ -19,10 +25,12 @@ export default function SanctuaryLayout() {
             </NavLink>
           ))}
         </nav>
-        {/* Stage 4: real budget and day from the sanctuary state. */}
         <div className="sanctuary-stats" aria-label="Состояние заповедника">
-          <span className="pill">День —</span>
-          <span className="pill pill-gold">Монеты —</span>
+          <span className="pill">День {profile?.day ?? '—'}</span>
+          <span className="pill pill-gold" title={`Расходы: ${costs.total} монет в день`}>
+            {profile ? coinsFormat.format(profile.coins) : '—'} монет
+          </span>
+          <LiveDayButton className="btn btn-primary btn-small" />
         </div>
       </div>
       <Suspense fallback={<PageLoader />}>
