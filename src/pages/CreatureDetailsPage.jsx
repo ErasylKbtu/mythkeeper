@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
+import OfflineCopyNotice from '../components/creatures/OfflineCopyNotice.jsx';
+import { useOnlineStatus } from '../hooks/useOnlineStatus.js';
 import { LABELS } from '../../shared/creatureSchema.js';
 import CreatureAvatar from '../components/creatures/CreatureAvatar.jsx';
 import DangerMeter from '../components/creatures/DangerMeter.jsx';
@@ -20,6 +23,12 @@ export default function CreatureDetailsPage() {
   const { creatureId } = useParams();
   const location = useLocation();
   const { data: creature, error, loading, refetch } = useCreature(creatureId);
+  const { isOnline } = useOnlineStatus();
+
+  // Showing the offline copy and the connection is back: ask the server again.
+  useEffect(() => {
+    if (isOnline && creature?.offlineCopy) refetch();
+  }, [isOnline, creature, refetch]);
 
   // Back to the same catalog page and filters the user came from.
   const backTo = `/creatures${location.state?.returnSearch ?? ''}`;
@@ -69,6 +78,7 @@ export default function CreatureDetailsPage() {
     <article className="container creature-details">
       <title>{`${creature.name} — MythKeeper`}</title>
       {backLink}
+      {creature.offlineCopy && <OfflineCopyNotice savedAt={creature.offlineCopy.savedAt} />}
 
       <header className="details-header">
         <CreatureAvatar creature={creature} size="lg" />

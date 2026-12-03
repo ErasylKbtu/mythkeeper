@@ -9,6 +9,8 @@ import Pagination from '../components/ui/Pagination.jsx';
 import { useCreatureQuery } from '../hooks/useCreatureQuery.js';
 import { useCreatures, useCreaturesMeta } from '../hooks/useCreatures.js';
 import OfflinePage from './OfflinePage.jsx';
+import OfflineCopyNotice from '../components/creatures/OfflineCopyNotice.jsx';
+import { useOnlineStatus } from '../hooks/useOnlineStatus.js';
 import '../styles/catalog.css';
 
 const SKELETON_COUNT = 6;
@@ -29,6 +31,12 @@ export default function CreaturesPage() {
   } = useCreatureQuery();
   const { data, error, loading, refetch } = useCreatures(queryString);
   const { data: meta } = useCreaturesMeta();
+  const { isOnline } = useOnlineStatus();
+
+  // Showing the offline copy and the connection is back: ask the server again.
+  useEffect(() => {
+    if (isOnline && data?.offlineCopy) refetch();
+  }, [isOnline, data, refetch]);
   const resultsRef = useRef(null);
   // Local UI state: filters start open on wide screens and collapsed on phones.
   const [filtersOpen, setFiltersOpen] = useState(() => window.matchMedia(WIDE_SCREEN).matches);
@@ -117,6 +125,7 @@ export default function CreaturesPage() {
         </details>
 
         <section className="catalog-results" ref={resultsRef} aria-labelledby="results-title">
+          {data?.offlineCopy && <OfflineCopyNotice savedAt={data.offlineCopy.savedAt} />}
           <div className="results-toolbar">
             <p id="results-title" className="results-count" aria-live="polite">
               {error && 'Результаты не загружены'}

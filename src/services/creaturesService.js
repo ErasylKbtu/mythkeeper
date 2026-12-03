@@ -1,4 +1,5 @@
 import { ApiError, getJson } from './apiClient.js';
+import { offlineDetails, offlineList, offlineMeta } from './offlineBestiary.js';
 
 /**
  * Creatures API with a small in-memory cache.
@@ -42,13 +43,33 @@ async function cachedGet(key, path, ttl, signal) {
 }
 
 /**
+ * Online: the server answers. No connection: the offline copy of the bestiary answers
+ * (offlineBestiary.js), and the result carries `offlineCopy: { savedAt }` so the page
+ * can say so. Offline answers are not put into the memory cache, so the next request
+ * after reconnecting goes to the server again.
+ */
+async function withOfflineFallback(request, fallback) {
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof ApiError) || !error.isNetworkError) throw error;
+    const offline = await fallback();
+    if (offline === null) throw error; // no saved copy yet: report the network error
+    return offline;
+  }
+}
+
+/**
  * One page of creatures.
  * @param {string} queryString normalized query string (see creatureQueryParams.toQueryString)
- * @returns {Promise<{ data: import('../../shared/creatureSchema.js').CreatureSummary[], meta: { page: number, limit: number, total: number, totalPages: number } }>}
+ * @returns {Promise<{ data: import('../../shared/creatureSchema.js').CreatureSummary[], meta: { page: number, limit: number, total: number, totalPages: number }, offlineCopy?: { savedAt: number } }>}
  */
 export function listCreatures(queryString, { signal } = {}) {
   const path = queryString ? `/api/creatures?${queryString}` : '/api/creatures';
-  return cachedGet(`list:${queryString}`, path, LIST_TTL_MS, signal);
+  return withOfflineFallback(
+    () => cachedGet(`list:${queryString}`, path, LIST_TTL_MS, signal),
+    () => offlineList(queryString),
+  );
 }
 
 /**
@@ -60,12 +81,15 @@ export function getCreature(id, { signal } = {}) {
   if (!/^[1-9]\d*$/.test(normalized)) {
     return Promise.reject(new ApiError('Существо не найдено.', 404));
   }
-  return cachedGet(`creature:${normalized}`, `/api/creatures/${normalized}`, DETAILS_TTL_MS, signal);
+  return withOfflineFallback(
+    () => cachedGet(`creature:${normalized}`, `/api/creatures/${normalized}`, DETAILS_TTL_MS, signal),
+    () => offlineDetails(normalized),
+  );
 }
 
 /** Counts of creatures per filter value. */
 export function getCreaturesMeta({ signal } = {}) {
-  return cachedGet('meta', '/api/meta', META_TTL_MS, signal);
+  return withOfflineFallback(() => cachedGet('meta', '/api/meta', META_TTL_MS, signal), offlineMeta);
 }
 
 export function clearCreaturesCache() {

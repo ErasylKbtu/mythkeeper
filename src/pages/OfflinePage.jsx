@@ -4,15 +4,22 @@ import { LABELS } from '../../shared/creatureSchema.js';
 import { useFetch } from '../hooks/useFetch.js';
 import { useOnlineStatus } from '../hooks/useOnlineStatus.js';
 import { getCreaturesAvailableOffline } from '../services/offlineCache.js';
+import { getOfflineBestiaryInfo } from '../services/offlineBestiary.js';
+
+const dateFormat = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Dedicated offline page. Shown at /offline and in place of any page whose data
  * could not be loaded because there is no connection (then `onRetry` is passed).
- * Lists the creatures saved by the Service Worker, which still open offline.
+ * Tells what still works: the saved copy of the whole bestiary, or — before it is
+ * downloaded — the creature pages the Service Worker has cached.
  */
 export default function OfflinePage({ onRetry }) {
   const { isOnline } = useOnlineStatus();
-  const fetchSaved = useCallback(() => getCreaturesAvailableOffline(), []);
+  const fetchSaved = useCallback(async () => ({
+    bestiary: await getOfflineBestiaryInfo(),
+    pages: await getCreaturesAvailableOffline(),
+  }), []);
   const { data: saved } = useFetch(fetchSaved);
 
   return (
@@ -32,9 +39,14 @@ export default function OfflinePage({ onRetry }) {
 
       <section className="card offline-saved" aria-labelledby="saved-title">
         <h2 id="saved-title">Доступно без интернета</h2>
-        {saved && saved.length > 0 ? (
+        {saved?.bestiary ? (
+          <p>
+            <Link to="/creatures">Весь бестиарий — {saved.bestiary.count} существ</Link>
+            <span className="muted"> · сохранён {dateFormat.format(saved.bestiary.savedAt)}. Поиск и фильтры работают.</span>
+          </p>
+        ) : saved?.pages?.length > 0 ? (
           <ul>
-            {saved.map((creature) => (
+            {saved.pages.map((creature) => (
               <li key={creature.id}>
                 <Link to={`/creatures/${creature.id}`}>{creature.name}</Link>
                 <span className="muted"> · {LABELS.mythology[creature.mythology]}</span>
@@ -43,10 +55,10 @@ export default function OfflinePage({ onRetry }) {
           </ul>
         ) : (
           <p className="muted">
-            Пока ничего. Открывайте страницы существ, пока есть интернет, — они сохранятся для офлайн-режима.
+            Пока ничего. Бестиарий сохраняется в браузер автоматически при первом заходе на сайт с интернетом.
           </p>
         )}
-        <p className="muted">Главная, «О проекте» и уже открытые страницы каталога тоже работают офлайн.</p>
+        <p className="muted">Главная, «О проекте», избранное и ваш заповедник тоже работают офлайн.</p>
       </section>
     </div>
   );

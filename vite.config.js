@@ -9,6 +9,7 @@ const API_ROUTES = [
   { pattern: /^\/api\/creatures\/?$/, file: '/api/creatures/index.js' },
   { pattern: /^\/api\/creatures\/[^/]+\/?$/, file: '/api/creatures/[id].js' },
   { pattern: /^\/api\/meta\/?$/, file: '/api/meta.js' },
+  { pattern: /^\/api\/export\/?$/, file: '/api/export.js' },
 ];
 
 /** Connect middleware that runs the Vercel function matching the request. */
@@ -56,11 +57,9 @@ function localApi() {
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 
 export default defineConfig({
-  // Shown in the footer. Every build gets a new timestamp, so a new deploy always
-  // produces a new Service Worker and the «Доступна новая версия» prompt.
+  // Shown in the footer.
   define: {
     __APP_VERSION__: JSON.stringify(version),
-    __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
   },
   build: {
     // The Firebase SDK (Auth + Firestore with offline cache) alone is ~650 kB.
@@ -113,7 +112,8 @@ export default defineConfig({
           {
             // Catalog data: try the network first (fresh data), fall back to the
             // last saved response when offline or when the server takes > 3 s.
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            // (/api/export is stored by the app itself, see services/offlineBestiary.js.)
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/') && url.pathname !== '/api/export',
             handler: 'NetworkFirst',
             options: {
               cacheName: 'mythkeeper-api',

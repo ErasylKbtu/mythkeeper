@@ -19,7 +19,7 @@ React end-term project. Users browse a bestiary of 111 mythical creatures from 1
 | Auth | Firebase email/password; signup validation (email, 8+ chars with a digit and a special character, confirmation); persistent session; protected and guest-only routes with return to the original page |
 | Personalization | Favorites with notes — guests in localStorage, users in Firestore, merged on sign-in; profile with stats, day journal and resident history |
 | Dashboard | 6 statistics, balance-by-day chart (tooltips, table view, colour-blind-safe palette), breakdowns by mythology → catalog, enclosure fill → enclosure, happiness → filters the residents table |
-| PWA | Installable; app shell precached; API NetworkFirst, images CacheFirst; offline page listing saved creatures; online/offline badge; auto-retry on reconnect; update prompt that clears old caches |
+| PWA | Installable; app shell precached; API NetworkFirst, images CacheFirst; the whole bestiary is saved in the browser after the first visit, so search, filters and every creature page work offline; offline page; online/offline badge; auto-retry on reconnect; update prompt that clears old caches |
 
 ## Tech stack
 
@@ -129,6 +129,10 @@ The full record (22 fields). `404` if there is no such creature, `400` if the id
 
 How many creatures have each filter value, e.g. `counts.mythology.kazakh = 11` (used for filter labels).
 
+### `GET /api/export`
+
+The whole bestiary in one response (`{ version, count, data }`, ~60 kB), used only to keep an offline copy in the browser. `?version=<current>` returns `{ version, upToDate: true }` when the copy is current, so the regular check is tiny.
+
 ## Data models
 
 | Model | Where | Key fields |
@@ -197,15 +201,18 @@ npm run build
 npm run preview
 ```
 
-In Chrome: open a few creatures, then DevTools → Network → **Offline** and reload. Opened pages keep working, other pages show the offline page with the list of saved creatures, and everything reloads by itself when the connection is back.
+In Chrome: open the site once, then DevTools → Network → **Offline** and reload. The whole bestiary keeps working — search, filters, sorting, pages and every creature — with a notice that it is the saved copy; it switches back to the server by itself when the connection returns.
+
+**Offline bestiary.** After the first visit the app downloads `GET /api/export` into Cache Storage (`services/offlineBestiary.js`) and re-checks it every few hours. While online every search still goes to the server API; only when a request fails for lack of connection does `creaturesService` answer from the copy, running the same query code as the server (`api/_lib/creaturesQuery.js`).
 
 | What | Strategy |
 |---|---|
 | App shell (HTML, JS, CSS, icons, all lazy pages) | Precache; any page URL falls back to the cached `index.html` |
 | `/api/*` | NetworkFirst, cache `mythkeeper-api`, 7 days, 3 s network timeout |
+| Whole bestiary | Copy in Cache Storage (`mythkeeper-bestiary`), refreshed by version; used only when the network fails |
 | Images | CacheFirst, cache `mythkeeper-images`, 30 days |
 | Sanctuary data | Firestore persistent local cache |
-| New deploy | «Доступна новая версия» → «Обновить» activates the new Service Worker and deletes outdated files (version and build time are in the footer) |
+| New deploy | «Доступна новая версия» → «Обновить» activates the new Service Worker and deletes outdated files |
 
 ## Defense demo
 
@@ -213,5 +220,5 @@ In Chrome: open a few creatures, then DevTools → Network → **Offline** and r
 2. Favorite a creature as a guest → sign up → «Избранное из браузера перенесено в аккаунт».
 3. Build «Ночная степь» (steppe, 400 m², 20 °C, security 5) → settle Жезтырнак → try Тулпар in the same enclosure (predator vs herbivore).
 4. «Прожить день» a few times → day report, dashboard, profile journal.
-5. Install the app → go offline → opened creatures and enclosures still open; a new creature shows the offline page → back online.
+5. Install the app → go offline → the whole bestiary still searches and filters (with the «saved copy» notice), enclosures still open → back online.
 6. Deploy a change → «Доступна новая версия» → «Обновить».
